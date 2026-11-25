@@ -167,37 +167,151 @@ def get_sites_from_list(list_sites, path_out):
     return in_situ_sites
 
 
-def extract_box(granule, r, c, size_box):
-    offset = int(size_box / 2)
-    extract = granule[r - offset:r + offset + 1, c - offset:c + offset + 1]
-    return extract
+# def extract_box(granule, r, c, size_box):
+#     offset = int(size_box / 2)
+#     extract = granule[r - offset:r + offset + 1, c - offset:c + offset + 1]
+#     return extract
+#
+#
+# def doy_from_YYYYMMDD(date):
+#     adate = datetime.datetime.strptime(date, "%Y%m%d")
+#     day_of_year = adate.timetuple().tm_yday
+#     return day_of_year
 
 
-def doy_from_YYYYMMDD(date):
-    adate = datetime.datetime.strptime(date, "%Y%m%d")
-    day_of_year = adate.timetuple().tm_yday
-    return day_of_year
+def get_date_list_from_start_end_date(date_start, date_end):
+    date_list = []
+    work_date = date_start
+    while work_date <= date_end:
+        date_list.append(work_date)
+        work_date = work_date + timedelta(hours=24)
+    return date_list
+
+def get_date_list_from_dataframe(df,col_date,format_date,col_time,format_time):
+    date_array_ts = df[col_date]
+    time_array_ts = None
+    if col_time is not None:
+        format_datetime = f'{format_date}T{format_time}'
+        time_array_ts = df[col_time]
+    else:
+        format_datetime = format_date
+    only_date_array = []
+    time_list = []
+    for idx,xd in enumerate(date_array_ts):
+        x = f'{xd}T{time_array_ts[idx]}' if time_array_ts is not None else xd
+        try:
+            time_here = dt.strptime(x, format_datetime)
+            time_list.append(time_here)
+            only_date_array.append(time_here.strftime('%Y-%m-%d'))
+        except ValueError as ex:
+            print(f'[WARNING] {x} could not be parsed with format {format_datetime}. Exception: {ex}')
+            continue
+
+    return only_date_array, time_list
+
+def get_date_list_from_file(file_list, dt_start=None, dt_end=None):
+    if not os.path.exists(file_list):
+        return None
+    date_list = []
+    f1 = open(file_list, 'r')
+    dt_start_real = None
+    dt_end_real = None
+    for line in f1:
+        dateherestr = line.strip()
+        try:
+            datehere =dt.strptime(dateherestr, '%Y-%m-%d')
+            add_date = True
+            if dt_start is not None and datehere < dt_start:
+                add_date = False
+            if dt_end is not None and datehere > dt_end:
+                add_date = False
+            if add_date:
+                date_list.append(datehere)
+                if dt_start_real is None:
+                    dt_start_real = datehere
+                    dt_end_real = datehere
+                else:
+                    if datehere < dt_start_real:
+                        dt_start_real = datehere
+                    if datehere > dt_end_real:
+                        dt_end_real = datehere
+        except ValueError:
+            pass
+    f1.close()
+    if len(date_list) == 0:
+        return None
+    return date_list, dt_start_real, dt_end_real
 
 
-# %%
-def main():
-    print('common_functions.py loaded!')
+def create_dir(path):
+    try:
+        os.makedirs(path, exist_ok=True)
+        return path
+    except OSError:
+        return None
+
+    # if os.path.isdir(path):
+    #     return path
+    # try:
+    #     os.mkdir(path)
+    #     return path
+    # except:
+    #     return None
+
+def get_path_date(path_base,org,date_here,createIfNotExist):
+    if org is None:
+        path_date = path_base
+    else:
+        try:
+            path_date = os.path.join(path_base,date_here.strftime(org))
+        except Exception as ex:
+            print(f'[WARNING] Path date for date {date_here.strftime("%Y-%m-%d")} could not be parsed using {org} organization. Exception: {ex}')
+            return None
 
 
-def get_mdb_output_path(input_path):
+    if not os.path.isdir(path_date):
+        if not createIfNotExist:
+            print(f'[WARNING] Path date {path_date} does not exist or is not a valid directory')
+            return None
+        else:
+            try:
+                os.makedirs(path_date,exist_ok=True)
+            except OSError as ex:
+                print(f'[WARNING] Path date {path_expected} does not exist and could not be created. Please review permissions. Exception: {ex}')
+            # path_expected  = path_date
+            # path_date = path_base
+            # for time_ref in org.split('/'):
+            #     path_date = os.path.join(path_date,date_here.strftime(time_ref))
+            #     path_date = create_dir(path_date)
+            #     if path_date is None:
+            #         print(f'[WARNING] Path date {path_expected} does not exist and could not be created. Please review permissions')
+            #         break
+    return path_date
+
+
+def get_mdb_output_path(input_path,index = 0,allow_overwrite = False):
     output_folder = os.path.dirname(input_path)
     input_name = os.path.basename(input_path)
+    output_path = None
     if input_name.startswith('MDB_') and input_name.endswith('.nc'):
-        index = 1
-        path_exist = True
-        while path_exist:
+        if index <=0:
+            index = 1
+            path_exist = True
+            while path_exist:
+                output_name = f'MDBr_{input_name[4:-3]}_{index}.nc'
+                output_path = os.path.join(output_folder, output_name)
+                path_exist = os.path.exists(output_path)
+                index = index + 1
+        else:
             output_name = f'MDBr_{input_name[4:-3]}_{index}.nc'
             output_path = os.path.join(output_folder, output_name)
-            path_exist = os.path.exists(output_path)
-            index = index + 1
-    else:
+            if os.path.exists(output_path) and not allow_overwrite:
+                print(f'[ERROR] MDB output path already exists!. To allow overwrite of the file, use the --allow_overwrite option')
+                return None
+
+    if output_path is None:
         print(f'[ERROR] MDB path should start with MDB_ and end with .nc. Please rename the file and try again')
-        return None
+
     return output_path
 
 def get_filter_list(options_config, prefix, key_values = None):
@@ -228,6 +342,20 @@ def get_filter_list(options_config, prefix, key_values = None):
     return filter_list
 
 
+def concatenate_csv(file_list,file_out,remove_files):
+    import pandas as pd
+    objs = []
+    for file in file_list:
+        objs.append(pd.read_csv(file,sep=';'))
+        if remove_files:
+            try:
+                os.remove(file)
+            except:
+                pass
+    df = pd.concat(objs)
+    df.to_csv(file_out,sep=';',index=False)
+
+
 # %%
 if __name__ == '__main__':
-    main()
+    print('[INFO] common_functions.py loaded!')
