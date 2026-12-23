@@ -539,10 +539,13 @@ def get_insitu_object(insitu_type,insitu_options,verbose):
 
     if insitu_type=='AERONET_OC':
         try:
-            import MDB_builder.INSITU_aeronet
-            insituBase = INSITU_aeronet.INSITU_AERONET(insitu_options,verbose)
+            from MDB_builder.INSITU_aeronet import INSITU_AERONET
+            insituBase = INSITU_AERONET(insitu_options, verbose)
         except ImportError as import_err:
             print(f'[ERROR] Error importing INSITU_aeronet: {import_err}')
+        except Exception as ex:
+            print(f'[ERROR] Error importing INSITU_aeronet: {ex}')
+
 
     if insituBase is None:
         print(f'[ERROR] In situ class for in situ data type {insitu_type} is not available. Please check method get_insitu_object() in INSITU_base.py')
