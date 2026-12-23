@@ -22,7 +22,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import numpy as np
 import os
 from netCDF4 import Dataset
-import datetime
+from datetime import datetime as dt
+from datetime import  timedelta
 
 
 # %%
@@ -94,35 +95,35 @@ def get_F0(wl):
     return F0_val
 
 
-def convert_DMS_to_decimal(DD, MM, SS, cardinal):
-    D = DD + (MM / 60) + (SS / 3600)
-    if (cardinal == 'S') or (cardinal == 'W'):
-        D = -D
-    return D
+# def convert_DMS_to_decimal(DD, MM, SS, cardinal):
+#     D = DD + (MM / 60) + (SS / 3600)
+#     if (cardinal == 'S') or (cardinal == 'W'):
+#         D = -D
+#     return D
 
 
-def contain_location(lat, lon, in_situ_lat, in_situ_lon):
-    if in_situ_lat >= lat.min() and in_situ_lat <= lat.max() and in_situ_lon >= lon.min() and in_situ_lon <= lon.max():
-        contain_flag = 1
-    else:
-        contain_flag = 0
+# def contain_location(lat, lon, in_situ_lat, in_situ_lon):
+#     if in_situ_lat >= lat.min() and in_situ_lat <= lat.max() and in_situ_lon >= lon.min() and in_situ_lon <= lon.max():
+#         contain_flag = 1
+#     else:
+#         contain_flag = 0
+#
+#     return contain_flag
 
-    return contain_flag
 
-
-def find_row_column_from_lat_lon(lat, lon, lat0, lon0):
-    # % closest squared distance
-    # % lat and lon are arrays of MxN
-    # % lat0 and lon0 is the coordinates of one point
-    if contain_location(lat, lon, lat0, lon0):
-        dist_squared = (lat - lat0) ** 2 + (lon - lon0) ** 2
-        r, c = np.unravel_index(np.argmin(dist_squared),
-                                lon.shape)  # index to the closest in the latitude and longitude arrays
-    else:
-        print('Warning: Location not contained in the file!!!')
-        r = np.nan
-        c = np.nan
-    return r, c
+# def find_row_column_from_lat_lon(lat, lon, lat0, lon0):
+#     # % closest squared distance
+#     # % lat and lon are arrays of MxN
+#     # % lat0 and lon0 is the coordinates of one point
+#     if contain_location(lat, lon, lat0, lon0):
+#         dist_squared = (lat - lat0) ** 2 + (lon - lon0) ** 2
+#         r, c = np.unravel_index(np.argmin(dist_squared),
+#                                 lon.shape)  # index to the closest in the latitude and longitude arrays
+#     else:
+#         print('Warning: Location not contained in the file!!!')
+#         r = np.nan
+#         c = np.nan
+#     return r, c
 
 
 def get_sites_from_file(file_sites, site_list, region_list, path_out):
@@ -250,6 +251,22 @@ def create_dir(path):
     except OSError:
         return None
 
+def get_path(path,create_if_not_exist=False):
+    if os.path.isdir(path):
+        return path
+    else:
+        if create_if_not_exist:
+            return create_dir(path)
+        else:
+            return None
+
+def get_input_path(path):
+    return get_path(path,create_if_not_exist=False)
+
+def get_output_path(path):
+    return get_path(path, create_if_not_exist=True)
+
+
     # if os.path.isdir(path):
     #     return path
     # try:
@@ -258,10 +275,24 @@ def create_dir(path):
     # except:
     #     return None
 
+##manage default organizatioins
+def get_path_organization(org):
+    org_defaults = {
+        'YYYYjjj': '%Y/%j',
+        'YYYYmmdd': '%Y/%m/%d',
+        'YYYYmm': '%Y/%m',
+        'YYYY': '%Y'
+    }
+    if org in org_defaults:
+        return org_defaults[org]
+    else:
+        return org
+
 def get_path_date(path_base,org,date_here,createIfNotExist):
     if org is None:
         path_date = path_base
     else:
+        org = get_path_organization(org)
         try:
             path_date = os.path.join(path_base,date_here.strftime(org))
         except Exception as ex:
@@ -355,6 +386,44 @@ def concatenate_csv(file_list,file_out,remove_files):
     df = pd.concat(objs)
     df.to_csv(file_out,sep=';',index=False)
 
+def check_ninsitu_real(self,extract_info):
+    if not 'insitu_indices' in extract_info or extract_info['insitu_indices'] is None:
+        print(f'[ERROR] insitu_indices is required in the extract info')
+        return -1
+    ninsitu_real = len(extract_info['insitu_indices'])
+    if not 'insitu_lat' in extract_info or extract_info['insitu_lat'] is None:
+        print(f'[ERROR] insitu_lat is required in the extract info')
+        return -1
+    if not 'insitu_lon' in extract_info or extract_info['insitu_lon'] is None:
+        print(f'[ERROR] insitu_lon is required in the extract info')
+        return -1
+    if not 'insitu_time' in extract_info or extract_info['insitu_time'] is None:
+        print(f'[ERROR] insitu_time is required in the extract info')
+        return -1
+    if not 'time_diff' in extract_info or extract_info['time_diff'] is None:
+        print(f'[ERROR] time_diff is required in the extract info')
+        return -1
+
+    if len(extract_info['insitu_lat'])<ninsitu_real:
+        print(f'[ERROR] Discrepancy in the number of in situ data points between insitu_lat {len(extract_info["insitu_lat"])} and insitu_indices {ninsitu_real}')
+        return -1
+    if len(extract_info['insitu_lon'])<ninsitu_real:
+        print(f'[ERROR] Discrepancy in the number of in situ data points between insitu_lat {len(extract_info["insitu_lon"])} and insitu_indices {ninsitu_real}')
+        return -1
+    if len(extract_info['insitu_time'])<ninsitu_real:
+        print(f'[ERROR] Discrepancy in the number of in situ data points between insitu_lat {len(extract_info["insitu_time"])} and insitu_indices {ninsitu_real}')
+        return -1
+    if len(extract_info['time_diff'])<ninsitu_real:
+        print(f'[ERROR] Discrepancy in the number of in situ data points between time_diff {len(extract_info["time_diff"])} and insitu_indices {ninsitu_real}')
+        return -1
+
+    if 'insitu_spatial_index' in extract_info and extract_info['insitu_spatial_index'] is not None and len(extract_info['insitu_spatial_index'])<ninsitu_real:
+        print(f'[ERROR] Discrepancy in the number of in situ data points between insitu_spatial_index {len(extract_info["insitu_spatial_index"])}and insitu_indices {ninsitu_real}')
+        return -1
+
+
+
+    return ninsitu_real
 
 # %%
 if __name__ == '__main__':

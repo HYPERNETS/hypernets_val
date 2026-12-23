@@ -40,22 +40,24 @@ def get_start_end_date_from_args(args):
 
 
 
-def check_args_required_from_list(args,list_required):
+def check_args_required_from_list(args,list_required,verbose=False, tag = 'ERROR'):
     args_dict = vars(args)
-    for arg in args_dict:
-        if arg not in list_required:
+    for arg in list_required:
+        if arg not in args_dict or (arg in args_dict and args_dict[arg] is None):
+            if verbose:
+                print(f'[{tag}] Argument --{arg} is required')
             return False
     return True
 
-def check_arg_type(args,arg,type):
+def check_arg_type(args,arg,type_arg):
     args_dict = vars(args)
     if not arg in args_dict:
         return False
     arg_value = args_dict[arg]
-    return check_arg_type_impl(arg_value,type)
+    return check_arg_type_impl(arg_value,type_arg)
 
-def check_arg_type_impl(arg_value,type):
-    res = om.get_value_param_impl(arg_value, type, None)
+def check_arg_type_impl(arg_value,type_arg):
+    res = om.get_value_param_impl(arg_value, type_arg, None)
     if res is None:
         return False
     return True

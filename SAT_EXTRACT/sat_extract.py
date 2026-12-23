@@ -3,13 +3,16 @@ import numpy as np
 from netCDF4 import Dataset
 from datetime import datetime as dt
 import numpy.ma as ma
+import pandas as pd
 import argparse,os,subprocess,pytz,__init__,sys,shutil
 import COMMON.common_functions as cfs
 import COMMON.args_functions as arf
+import COMMON.geo_funtions as gfs
 from OPTIONS.OptionsManager import OptionsManager
-from datetime import timedelta
+from datetime import timezone
 from multiprocessing import Pool
 import MDB_builder.INSITU_base as ibase
+import download_sources as dwn_sources
 
 
 class SatExtractOptions:
@@ -19,11 +22,69 @@ class SatExtractOptions:
         self.omanager = None
         self.gmanager = None
 
-        general_options_file = os.path.join(code_home,'OPTIONS','general_options.ini')
+
+        self.path_options = os.path.join(__init__.code_home,'OPTIONS')
+        self.path_config = os.path.join(__init__.code_home,'CONFIG')
+
+        general_options_file = os.path.join(self.path_options,'general_options.ini')
         self.gmanager = OptionsManager(general_options_file,None)
         self.omanager = OptionsManager(config_file, None)
 
         self.is_valid = self.gmanager.is_valid() and self.omanager.is_valid()
+
+    def get_default_file_path_options(self):
+        return self.gmanager.get_default_retrieve_options_dict('file_path')
+
+    def check_sat_type_in_option_list(self,sat_type):
+        if sat_type is None:
+            return None
+        sat_options_file = os.path.join(self.path_options, 'satellite_options.ini')
+        om = OptionsManager(sat_options_file, None)
+        if not om.is_valid():
+            return None
+        sat_type_list = om.get_option('GLOBAL', 'type_list', None, None, 'strlist')
+        if sat_type_list is None:
+            print(
+                f'[ERROR] Satellite type list (option GLOBAL/type_list) in file {sat_options_file} is unavailable or not valid')
+            return None
+
+        if sat_type not in sat_type_list:
+            alternative_names = om.get_option('GLOBAL','alternative_names',None,None,'dict')
+            if sat_type in alternative_names:
+                return alternative_names[sat_type]
+
+        if sat_type not in sat_type_list:
+            print(f'[ERROR] {sat_type} is not in the valid sat_type_list')
+            return None
+        else:
+            return sat_type
+
+
+
+    def set_sat_default_config_file(self,sat_type):
+
+        sat_type_basic = self.check_sat_type_in_option_list(sat_type)
+        if sat_type_basic is None:
+            return None
+        print(f'[INFO] Satellite type: {sat_type} Basic: {sat_type_basic}')
+        sat_options_file = os.path.join(self.path_options, 'satellite_options.ini')
+        om = OptionsManager(sat_options_file, None)
+        if not om.is_valid():
+            return None
+        config_file_name = om.get_option('CONFIG', sat_type, None, None, 'str')
+        if config_file_name is None:
+            print(f'[ERROR] Default configuration file for sat_type: {sat_type} is not available')
+            return None
+
+        config_file = os.path.join(self.path_config,config_file_name)
+        if not os.path.isfile(config_file):
+            print(f'[ERROR] Default configuration file for sat_type: {sat_type} {config_file }is not available')
+            return None
+        self.omanager = OptionsManager(config_file, None)
+
+        self.is_valid = self.gmanager.is_valid() and self.omanager.is_valid()
+
+        return config_file
 
     def get_general_options(self,section):
         if not self.is_valid:
@@ -37,7 +98,7 @@ class SatExtractOptions:
             return None
 
     def check_insitu_options(self,insitu_type):
-        insitu_options_file = os.path.join(code_home, 'OPTIONS', 'insitu_options.ini')
+        insitu_options_file = os.path.join(__init__.code_home, 'OPTIONS', 'insitu_options.ini')
         om = OptionsManager(insitu_options_file, None)
         if not om.is_valid():
             return None
@@ -79,23 +140,28 @@ class SatExtractOptions:
         return insitu_type,insitu_options
 
     def check_sat_type(self,sat_type):
-        sat_options_file = os.path.join(code_home, 'OPTIONS', 'satellite_options.ini')
-        om = OptionsManager(sat_options_file, None)
-        if not om.is_valid():
-            return None
-        sat_type_list = om.get_option('GLOBAL', 'type_list', None, None, 'strlist')
-        if sat_type_list is None:
-            print(
-                f'[ERROR] Satellite type list (option GLOBAL/type_list) in file {sat_options_file} is unavailable or not valid')
-            return None
+        # sat_options_file = os.path.join(code_home, 'OPTIONS', 'satellite_options.ini')
+        # om = OptionsManager(sat_options_file, None)
+        # if not om.is_valid():
+        #     return None
+        # sat_type_list = om.get_option('GLOBAL', 'type_list', None, None, 'strlist')
+        # if sat_type_list is None:
+        #     print(
+        #         f'[ERROR] Satellite type list (option GLOBAL/type_list) in file {sat_options_file} is unavailable or not valid')
+        #     return None
+        sat_type = self.check_sat_type_in_option_list(sat_type)
         if sat_type is not None:
-            if sat_type in sat_type_list:
-                if self.verbose:
-                    print(f'[INFO] Satellite data type: {sat_type}')
-                return sat_type
-            else:
-                print(f'[ERROR] Satellite type {sat_type} is not defined. Please choose among: {sat_type_list}')
-                return None
+            if self.verbose:
+                print(f'[INFO] Satellite data type: {sat_type}')
+            return sat_type
+        # if sat_type is not None:
+        #     if sat_type in sat_type_list:
+        #         if self.verbose:
+        #             print(f'[INFO] Satellite data type: {sat_type}')
+        #         return sat_type
+        #     else:
+        #         print(f'[ERROR] Satellite type {sat_type} is not defined. Please choose among: {sat_type_list}')
+        #         return None
         for opt in sat_type_list:
             if self.omanager.get_options_list(opt) is not None:
                 sat_type = opt
@@ -120,7 +186,7 @@ class SatExtractOptions:
             return None
 
     def get_retrive_options_insitu(self,section):
-        insitu_options_file = os.path.join(code_home, 'OPTIONS', 'insitu_options.ini')
+        insitu_options_file = os.path.join(__init__.code_home, 'OPTIONS', 'insitu_options.ini')
         om = OptionsManager(insitu_options_file, None)
         if om.is_valid():
             return om.get_retrieve_options(section)
@@ -128,7 +194,7 @@ class SatExtractOptions:
             return None
 
     def get_retrive_options_sat(self,section):
-        insitu_options_file = os.path.join(code_home, 'OPTIONS', 'satellite_options.ini')
+        insitu_options_file = os.path.join(__init__.code_home, 'OPTIONS', 'satellite_options.ini')
         om = OptionsManager(insitu_options_file, None)
         if om.is_valid():
             return om.get_retrieve_options(section)
@@ -665,7 +731,7 @@ class SatExtractBase:
         self.start_date = None
         self.end_date = None
 
-    def run(self, sat_extract_options, insituBase, ncores):
+    def run(self, sat_extract_options, insituBase, ncores, output_path=None,input_path_info=None,config_file=None):
         ##common for all days for l3 products
         lat_array = None
         lon_array = None
@@ -676,9 +742,10 @@ class SatExtractBase:
 
         if args.verbose:
             print(f'[INFO] Getting output path...')
-        output_path = sat_extract_options.get_output_path()
         if output_path is None:
-            return
+            output_path = sat_extract_options.get_output_path()
+            if output_path is None:
+                return
         if args.verbose:
             print(f'[INFO] Output path: {output_path}')
 
@@ -696,9 +763,10 @@ class SatExtractBase:
 
         if args.verbose:
             print(f'[INFO] Getting input path info...')
-        input_path_info = sat_extract_options.get_input_path_info()
         if input_path_info is None:
-            return
+            input_path_info = sat_extract_options.get_input_path_info()
+            if input_path_info is None:
+                return
         if args.verbose:
             print(f'[INFO] Getting input path info: Completed')
 
@@ -727,8 +795,13 @@ class SatExtractBase:
                     continue
             if args.verbose:
                 print(f'[INFO] Working with date: {date_here.strftime("%Y-%m-%d")}')
-            list_files, satellite_time = self.sat_extract_sensor.get_files_day(date_here, input_path_info,
-                                                                               sat_extract_options)
+            list_files, satellite_time = self.sat_extract_sensor.get_files_day(date_here, input_path_info,sat_extract_options)
+
+            if args.make_download and list_files is None:
+                #dwn_sources.main(config_file= config_file,verbose=args.verbose,sat_type=self.sat_extract_sensor.sat_type,insitu_type=insituBase.insitu_type)
+                dwn_sources.main_launch_download(config_file,input_path_info,self.sat_extract_sensor.sat_type,insituBase,verbose=args.verbose)
+                list_files, satellite_time = self.sat_extract_sensor.get_files_day(date_here, input_path_info,sat_extract_options)
+
             if list_files is None:
                 print(f'[WARNING] Data files for {date_here.strftime("%Y-%m-%d")} could not be retrieved. Skipping...')
                 pending_dates.append(date_here)
@@ -737,18 +810,19 @@ class SatExtractBase:
                 print(f'[WARNING] Satellite time for date could not be defined. Skipping...')
                 continue
 
-            # insitu_time,insitu_lat,insitu_lon,insitu_indices = insituBase.get_metadata_date(date_here)
+            #insitu_time,insitu_lat,insitu_lon,insitu_indices = [None]*4
             if insituBase.fixed_site:
                 try:
                     insitu_time, insitu_lat, insitu_lon, insitu_indices = insituBase.get_metadata_date_basic(date_here)
-                except:
-                    print(f'[ERROR] Method get_metadata_date_basic is not available in class {type(insituBase)}')
+                except Excepton as ex:
+                    print(f'[ERROR] Method get_metadata_date_basic is not available in class {type(insituBase)} ({ex})')
+                    continue
             else:
                 try:
                     insitu_time, insitu_lat, insitu_lon, insitu_indices = insituBase.get_metadata_date(date_here)
                 except Exception as ex:
-                    print(
-                        f'[ERROR] Method get_metadata_date is not available in class {type(insituBase)}. Exception: {ex}')
+                    print(f'[ERROR] Method get_metadata_date is not available in class {type(insituBase)}. Exception: {ex}')
+                    continue
 
             path_extract_output_here = os.path.join(output_path, f'{insituBase.get_ref_date(date_here)}_extracts.csv')
             if os.path.exists(path_extract_output_here):
@@ -764,6 +838,7 @@ class SatExtractBase:
                 'path_extract_output': path_extract_output_here,
                 'unzip_dir': input_path_info['unzip_dir']
             }
+
             if lat_array is None and lon_array is None and self.sat_extract_sensor.is_l3_product():
                 if self.sat_extract_sensor.sat_type == 'CMEMS':
                     pass
@@ -921,24 +996,24 @@ class SatExtractBase:
 #         return None
 
 
-# def start_extract(ofname, extract_info,verbose):
-#     newEXTRACT = SatExtract(ofname)
-#     if not newEXTRACT.FILE_CREATED:
-#         print(f'[ERROR] File {ofname} could not be created')
-#         return None
-#
-#     if verbose:
-#         print(f'[INFO] Starting file: {ofname}')
-#
-#     window = extract_info['limits']
-#
-#     newEXTRACT.set_global_attributes(extract_info['global_at'])
-#
-#     newEXTRACT.create_dimensions(extract_info['size_box'], extract_info['n_bands'])
-#     newEXTRACT.create_lat_long_variables(extract_info['lat_array'], extract_info['lon_array'], window)
-#     newEXTRACT.create_satellite_time_variable(extract_info['satellite_time'][0])
-#
-#     return newEXTRACT
+def start_extract(ofname, extract_info,verbose):
+    newEXTRACT = SatExtract(ofname)
+    if not newEXTRACT.FILE_CREATED:
+        print(f'[ERROR] File {ofname} could not be created')
+        return None
+
+    if verbose:
+        print(f'[INFO] Starting file: {ofname}')
+
+    window = extract_info['limits']
+
+    newEXTRACT.set_global_attributes(extract_info['global_at'])
+
+    newEXTRACT.create_dimensions(extract_info['size_box'], extract_info['n_bands'])
+    newEXTRACT.create_lat_long_variables(extract_info['lat_array'], extract_info['lon_array'], window)
+    newEXTRACT.create_satellite_time_variable(extract_info['satellite_time'][0])
+
+    return newEXTRACT
 
 
 # def get_insitu_site(args,options, path_out):
@@ -1274,36 +1349,107 @@ class SatExtractBase:
 #
 #     return at
 
-# def add_insitu_global_atrib(at, site, latitude, longitude, other):
-#     at['site'] = site
-#     at['in_situ_lat'] = latitude
-#     at['in_situ_lon'] = longitude
-#     if other is not None:
-#         for key in other:
-#             at[key] = other[key]
-#     return at
+def add_insitu_global_atrib(at, site, latitude, longitude, other):
+    at['site'] = site
+    at['in_situ_lat'] = latitude
+    at['in_situ_lon'] = longitude
+    if other is not None:
+        for key in other:
+            at[key] = other[key]
+    return at
 
-# def get_satellite_ref(global_at):
-#     if 'satellite' in global_at.keys():
-#         if 'platform' in global_at.keys():
-#             global_at['satelliteplatform'] = f'{global_at["satellite"]}{global_at["platform"]}'
-#         else:
-#             global_at['satelliteplatform'] = global_at['satellite']
-#     ref_keys = ['satelliteplatform', 'sensor', 'res', 'aco_processor', 'proc_version']
-#     ref = None
-#     for key in ref_keys:
-#         if key in global_at.keys() and len(global_at[key]) > 0:
-#             if ref is None:
-#                 ref = global_at[key]
-#             else:
-#                 ref = f'{ref}_{global_at[key]}'
-#     return ref
+def get_satellite_ref(global_at):
+    if 'satellite' in global_at.keys():
+        if 'platform' in global_at.keys():
+            global_at['satelliteplatform'] = f'{global_at["satellite"]}{global_at["platform"]}'
+        else:
+            global_at['satelliteplatform'] = global_at['satellite']
+    ref_keys = ['satelliteplatform', 'sensor', 'res', 'aco_processor', 'proc_version']
+    ref = None
+    for key in ref_keys:
+        if key in global_at.keys() and len(global_at[key]) > 0:
+            if ref is None:
+                ref = global_at[key]
+            else:
+                ref = f'{ref}_{global_at[key]}'
+    return ref
 
 
+def launch_default_without_configuration_file():
+    if not arf.check_args_required_from_list(args,['sat_type','site_name','input_path','output_path'],verbose=args.verbose):
+        return
+    input_path = cfs.get_input_path(args.input_path)
+    output_path = cfs.get_output_path(args.output_path)
+    if output_path is None:
+        print(f'[ERROR] Output path {args.output_path} is not available and could not be created. Please review permissions.')
+        return
+    if input_path is None:
+        print(f'[ERROR] Input path {args.input_path} is not available.')
+        return
+
+    options = SatExtractOptions(None, args.verbose)
+    config_file = options.set_sat_default_config_file(args.sat_type)
+    if not options.is_valid:
+        if not options.gmanager.is_valid():
+            print('[ERROR] Problem processing global options')
+        if not options.omanager.is_valid():
+            print(f'[ERROR] Problem processing the default configuration file')
+        return
+
+    sat_type = options.check_sat_type(args.sat_type)
+
+    if sat_type is None:
+        return
+
+    satExtractBase = SatExtractBase(sat_type, args.verbose)
+    if satExtractBase.sat_extract_sensor is None:
+        return
+
+    satExtractBase.start_date, satExtractBase.end_date = arf.get_start_end_date_from_args(args)
+    if satExtractBase.start_date is None or satExtractBase.end_date is None:
+        print(
+            f'[ERROR] Valid arguments start date (-sd or --start_date) end end date (-ed or --end_date) are required to launch the default satellite extract!')
+        return
+
+    latitude, longitude = gfs.get_site_location(args.site_name)
+    if latitude is None or longitude is None:
+        print(f'[ERROR] Latitude and longitude are not available for site {args.site_name}. Please review available sites in OPTIONS/default_sites.ini!')
+
+    now_s = dt.now().astimezone(timezone.utc).strftime("%Y%m%dT%H%M")
+    start_date_s = satExtractBase.start_date.strftime("%Y%m%d")
+    end_date_s = satExtractBase.end_date.strftime("%Y%m%d")
+
+    file_csv_single = os.path.join(input_path,f'DefaultExtract_{sat_type}_{args.site_name}_{start_date_s}_{end_date_s}_{now_s}.csv')
+    n_dates = (satExtractBase.end_date - satExtractBase.start_date).days + 1
+    date_list = cfs.get_date_list_from_start_end_date(satExtractBase.start_date, satExtractBase.end_date)
+    insitu_options = ibase.get_default_insitu_single_csv_options()
+    insitu_options['site'] = args.site_name
+    insitu_options['path_csv'] = file_csv_single
+    df = pd.DataFrame(data={
+        'site': insitu_options['site']*n_dates,
+         insitu_options['col_date']: [x.strftime(insitu_options['format_date']) for x in date_list],
+         insitu_options['col_lat']: [latitude]*n_dates,
+         insitu_options['col_lon']: [longitude]*n_dates,
+    })
+    df.to_csv(file_csv_single, index=False,sep=';')
+
+    insituBase = ibase.get_insitu_object('SINGLE_CSV', insitu_options, args.verbose)
+    if insituBase is None:
+        return
+
+    input_path_info = options.get_default_file_path_options()
+    input_path_info['path_source'] = input_path
+    input_path_info['org'] = input_path_info['sat_source_dir_organization']
+    input_path_info['unzip_dir'] = output_path
+    satExtractBase.run(options, insituBase, 0,output_path=output_path,input_path_info=input_path_info,config_file=config_file)
+
+    return
 
 def main():
     print('[INFO] Creating satellite extracts tool!')
+
     if not args.config_file:
+        launch_default_without_configuration_file()
         return
 
     options = SatExtractOptions(args.config_file, args.verbose)
@@ -1355,7 +1501,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(
         description="Satellite extracts from multiple files (one file for variable) available in the CNR server.")
     parser.add_argument("-v", "--verbose", help="Verbose mode.", action="store_true")
-    parser.add_argument('-c', "--config_file", help="Config File.", required=True)
+    parser.add_argument('-c', "--config_file", help="Config File.", required=False)
     parser.add_argument('-sd', "--start_date", help="The Start Date - format YYYY-MM-DD ")
     parser.add_argument('-ed', "--end_date", help="The End Date - format YYYY-MM-DD ")
     parser.add_argument('-insitu',"--insitu_type",help="In situ type")
@@ -1363,7 +1509,11 @@ if __name__ == '__main__':
     parser.add_argument('-no_concat', "--no_concatenate", help="Use internally for sbatch mode", action="store_true")
     parser.add_argument('-make_concat', "--make_concatenate",
                         help="Use internally for sbatch mode to make final concatenation", action="store_true")
-    parser.add_argument('-p', "--product_file", help="Image file.")
+    #parser.add_argument('-p', "--product_file", help="Image file.")
+    parser.add_argument('-site','--site_name', help="Site Name for default satellite extract")
+    parser.add_argument('-o', "--output_path", help="Output path", required=False)
+    parser.add_argument('-i', "--input_path", help="Output path", required=False)
+    parser.add_argument('-download', "--make_download",help="Download of source granules if they are not found", action="store_true")
     args = parser.parse_args()
 
     main()

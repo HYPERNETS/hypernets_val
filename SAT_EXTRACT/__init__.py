@@ -1,8 +1,9 @@
 import os, sys
 sat_extract_dir = os.path.dirname(os.path.abspath(__file__))
 code_home = os.path.dirname(sat_extract_dir)
-sys.path.append(code_home)
-print(f'[INFO][SAT_EXTRACT][__init__] Adding code home {code_home}')
+if code_home not in sys.path:
+    sys.path.append(code_home)
+    print(f'[INFO][SAT_EXTRACT][__init__] Adding code home {code_home}')
 
 # mdb_builder_dir = os.path.join(code_home,'MDB_builder')
 # options_dir = os.path.join(code_home,'OPTIONS')

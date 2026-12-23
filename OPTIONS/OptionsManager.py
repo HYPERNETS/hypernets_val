@@ -8,7 +8,9 @@ class OptionsManager:
     def __init__(self, config_file, options):
         self.options = None
         if options is None:
-            if not os.path.exists(config_file):
+            if config_file is None:
+                pass
+            elif not os.path.exists(config_file):
                 print(f'[ERROR][CONFIG] {config_file} does not exist')
             elif not os.path.isfile(config_file):
                 print(f'[ERROR][CONFIG] {config_file} is not a valid file')
@@ -158,6 +160,12 @@ class OptionsManager:
         return required_args
 
 
+    def get_default_retrieve_options_dict(self,section):
+        soptions,required_list = self.get_retrieve_options(section)
+        if soptions is None:
+            return None
+        default_options = {x: soptions[x]['default'] for x in soptions}
+        return default_options
 
     def get_retrieve_options(self,section):
         slist = self.get_options_list(section)

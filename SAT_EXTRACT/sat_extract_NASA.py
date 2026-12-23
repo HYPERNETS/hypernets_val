@@ -13,6 +13,7 @@ code_home = os.path.abspath('../')
 sys.path.append(code_home)
 from SAT_EXTRACT.sat_extract import SatExtract
 import COMMON.common_functions as cfs
+import COMMON.geo_funtions as gfs
 
 parser = argparse.ArgumentParser(description="Create Match-up DataBase files (MDB) files.")
 parser.add_argument("-d", "--debug", help="Debugging mode.", action="store_true")
@@ -65,8 +66,8 @@ def launch_create_extract(filepath, options):
         insitu_lat = sites[site]['latitude']
         insitu_lon = sites[site]['longitude']
         contain_flag = 0
-        if cfs.contain_location(lat, lon, insitu_lat, insitu_lon) == 1:
-            r, c = cfs.find_row_column_from_lat_lon(lat, lon, insitu_lat, insitu_lon)
+        if gfs.contain_location(lat, lon, insitu_lat, insitu_lon) == 1:
+            r, c = gfs.find_row_column_from_lat_lon(lat, lon, insitu_lat, insitu_lon)
             size_box = get_box_size(options)
             start_idx_x = (c - int(size_box / 2))
             stop_idx_x = (c + int(size_box / 2) + 1)
