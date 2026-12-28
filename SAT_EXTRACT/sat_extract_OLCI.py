@@ -229,7 +229,7 @@ class SatExtractOLCI:
 
 
             if self.verbose:
-                print(f'[INFO]   ->Complete checking file {ifile+1}/{len(list_files)}')
+                print(f'[INFO]   -Checking completed (file {ifile+1}/{len(list_files)})')
         sat_file_indices_used = np.unique(np.array(sat_file_indices))
         if np.max(sat_file_indices_used)==-1:
             print(f'[WARNING] No source granules were found for the in situ data available on {insitu_time[0].strftime("%Y-%m-%d")}')
