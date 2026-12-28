@@ -2,6 +2,8 @@
 # coding: utf-8
 
 import zipfile as zp
+
+from setuptools._distutils.compilers.C import unix
 from shapely.geometry import Polygon
 
 # %% imports
@@ -483,21 +485,29 @@ class SatSourceOlci:
         if self.is_zipped:
             if self.unzip_path is not None:
                 name_base = self.path_product.split('/')[-1][0:-4]
-                path_prod_u = os.path.join(self.unzip_path, name_base)
+                unzip_path_here = self.unzip_path
+                if name_base.startswith('S3'):
+                    unzip_path_here = os.path.join(self.unzip_path,name_base[:31])
+                    try:
+                        os.makedirs(unzip_path_here, exist_ok=True)
+                    except OSError:
+                        return
+
+                path_prod_u = os.path.join(unzip_path_here, name_base)
                 if os.path.isdir(path_prod_u):
                     self.path_prod_u = path_prod_u
                 else:
                     with zp.ZipFile(self.path_product, 'r') as zprod:
                         if self.verbose:
-                            print(f'[INFO] Unzipping {name_base} to {self.unzip_path}')
-                        zprod.extractall(path=self.unzip_path)
-                    path_prod_u = os.path.join(self.unzip_path, name_base)
+                            print(f'[INFO] Unzipping {name_base} to {unzip_path_here}')
+                        zprod.extractall(path=unzip_path_here)
+                    path_prod_u = os.path.join(unzip_path_here, name_base)
 
                     if os.path.isdir(path_prod_u):
                         self.path_prod_u = path_prod_u
                     else:##it could be a problem that .SEN3 needs to be added
                         name_base = f'{name_base}.SEN3'
-                        path_prod_u = os.path.join(self.unzip_path, name_base)
+                        path_prod_u = os.path.join(unzip_path_here, name_base)
                         if os.path.isdir(path_prod_u):
                             self.path_prod_u = path_prod_u
             else:
