@@ -546,6 +546,14 @@ def get_insitu_object(insitu_type,insitu_options,verbose):
         except Exception as ex:
             print(f'[ERROR] Error importing INSITU_aeronet: {ex}')
 
+    if insitu_type == 'CNR_SO_RAD':
+        try:
+            from MDB_builder.INSITU_cnrsorad import INSITU_CNR_SORAD
+            insituBase = INSITU_CNR_SORAD(insitu_options, verbose)
+        except ImportError as import_err:
+            print(f'[ERROR] Error importing INSITU_cnrsorad: {import_err}')
+        except Exception as ex:
+            print(f'[ERROR] Error importing INSITU_cnrsorad: {ex}')
 
     if insituBase is None:
         print(f'[ERROR] In situ class for in situ data type {insitu_type} is not available. Please check method get_insitu_object() in INSITU_base.py')

@@ -984,18 +984,6 @@ class SatExtractBase:
             if self.verbose:
                 print(f'[INFO] SH script has not been launched. To do it, use: sh {file_out_sh}')
 
-
-
-# def create_dir(path):
-#     if os.path.isdir(path):
-#         return path
-#     try:
-#         os.mkdir(path)
-#         return path
-#     except:
-#         return None
-
-
 def start_extract(ofname, extract_info,verbose):
     newEXTRACT = SatExtract(ofname)
     if not newEXTRACT.FILE_CREATED:
