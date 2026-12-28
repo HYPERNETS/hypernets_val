@@ -166,14 +166,14 @@ class SatExtractOLCI:
         unzip_path = extract_info['unzip_dir']
         if self.verbose:
             print(f'[INFO] Unzip path: {unzip_path}')
-
+        print(f'[INFO] Step 1: Checking available OLCI sources and selecting...')
         for ifile in range(len(list_files)):
             if self.verbose:
-                print(f'[INFO] Checking file {list_files[ifile]}...')
+                print(f'[INFO] ->Checking file {ifile+1}/{len(list_files)} {list_files[ifile]}...')
             olci_source = SatSourceOlci(list_files[ifile],self.verbose)
             olci_source.unzip_path = unzip_path
             if self.verbose:
-                print(f'[INFO] OLCI source was loaded')
+                print(f'[INFO]   -OLCI source was loaded')
 
             lat_array, lon_array, oza_array,ySubsampling, xSubsampling = [None]*5
 
@@ -183,7 +183,7 @@ class SatExtractOLCI:
             cgeo.polygon_image = polygon
 
             if self.verbose:
-                print(f'[INFO] Checking {ntimes} data points')
+                print(f'[INFO]   -Checking {ntimes} data points')
 
             for itime in range(ntimes):
                 #print(f'[DEBUG][184] Checking point... {itime}')
@@ -191,12 +191,19 @@ class SatExtractOLCI:
 
                 if contain_flag!=1:
                     continue
+
+                olci_source.retrieve_uncompressed_path()
+                if olci_source.path_prod_u is None or not os.path.isdir(olci_source.path_prod_u):
+                    print(f'[ERROR]    -Error getting unzip path for file: {list_files[ifile]}')
+                    continue
+
+
                 if lat_array is None:
                     lat_array,lon_array,oza_array = olci_source.get_lat_lon_oza_arrays()
                     ySubsampling,xSubsampling = olci_source.get_tie_geometries_subsampling()
 
                 if lat_array is None or lon_array is None or oza_array is None:
-                    print(f'[ERROR] lat, lon or oza arrays could not be retrieved from file {list_files[ifile]}. ')
+                    print(f'[ERROR]    -lat, lon or oza arrays could not be retrieved from file {list_files[ifile]}. ')
                     continue
 
                 limits,rc = gfs.get_geo_info(extract_options['size_box'], insitu_lat[itime], insitu_lon[itime],lat_array, lon_array)
@@ -221,7 +228,8 @@ class SatExtractOLCI:
                             sat_file_indices[itime]= ifile
 
 
-
+            if self.verbose:
+                print(f'[INFO]   ->Complete checking file {ifile+1}/{len(list_files)}')
         sat_file_indices_used = np.unique(np.array(sat_file_indices))
         if np.max(sat_file_indices_used)==-1:
             print(f'[WARNING] No source granules were found for the in situ data available on {insitu_time[0].strftime("%Y-%m-%d")}')
@@ -232,6 +240,7 @@ class SatExtractOLCI:
         site_list = []
         format_datetime = '%Y-%m-%dT%H:%M:%S'
 
+        print(f'[INFO] Step 2: Working with selected OLCI sources and creating extracts...')
         for idx in range(len(sat_file_indices_used)):
             if sat_file_indices_used[idx]==-1:
                 continue
@@ -519,9 +528,9 @@ class SatSourceOlci:
     def get_lat_lon_arrays(self):
         if not self.valid:
             return [None]*2
-        if self.path_prod_u is None:
+        if self.path_prod_u is None or not os.path.isdir(self.path_prod_u):
             self.retrieve_uncompressed_path()
-        if self.path_prod_u is None:
+        if self.path_prod_u is None or not os.path.isdir(self.path_prod_u):
             return [None]*2
 
         coordinates_filename = 'geo_coordinates.nc'
@@ -538,12 +547,11 @@ class SatSourceOlci:
         if not self.valid:
             return [None]*3
 
-        if self.path_prod_u is None:
+        if self.path_prod_u is None or not os.path.isdir(self.path_prod_u):
             self.retrieve_uncompressed_path()
 
 
-
-        if self.path_prod_u is None:
+        if self.path_prod_u is None or not os.path.isdir(self.path_prod_u):
 
             return [None]*3
 
@@ -559,9 +567,9 @@ class SatSourceOlci:
     def get_tie_geometries_subsampling(self):
         if not self.valid:
             return [None]*2
-        if self.path_prod_u is None:
+        if self.path_prod_u is None or not os.path.isdir(self.path_prod_u):
             self.retrieve_uncompressed_path()
-        if self.path_prod_u is None:
+        if self.path_prod_u is None or not os.path.isdir(self.path_prod_u):
             return [None]*2
         filepah = os.path.join(self.path_prod_u, 'tie_geometries.nc')
         nc_sat = Dataset(filepah, 'r')
@@ -571,9 +579,9 @@ class SatSourceOlci:
         return ysubsampling,xsubsampling
 
     def get_satellite_time_for_row(self,row):
-        if self.path_prod_u is None:
+        if self.path_prod_u is None  or not os.path.isdir(self.path_prod_u):
             self.retrieve_uncompressed_path()
-        if self.path_prod_u is None:
+        if self.path_prod_u is None  or not os.path.isdir(self.path_prod_u):
             print(f'[ERROR] Product path could not be started. Please review write permissions in unzip_path')
             return None
         filepath = os.path.join(self.path_prod_u, 'time_coordinates.nc')
@@ -595,9 +603,9 @@ class SatSourceOlci:
         return date_row
 
     def get_rrs_arrays(self,iband, window):
-        if self.path_prod_u is None:
+        if self.path_prod_u is None  or not os.path.isdir(self.path_prod_u):
             self.retrieve_uncompressed_path()
-        if self.path_prod_u is None:
+        if self.path_prod_u is None  or not os.path.isdir(self.path_prod_u):
             print(f'[ERROR] Product path could not be started. Please review write permissions in unzip_path')
             return [None]*2
 
@@ -626,9 +634,9 @@ class SatSourceOlci:
     def get_geometry_array(self,geometry_band,window):
         if geometry_band.startswith('satellite_'):
             geometry_band = geometry_band.split('_')[1]
-        if self.path_prod_u is None:
+        if self.path_prod_u is None  or not os.path.isdir(self.path_prod_u):
             self.retrieve_uncompressed_path()
-        if self.path_prod_u is None:
+        if self.path_prod_u is None  or not os.path.isdir(self.path_prod_u):
             return None
         filepah = os.path.join(self.path_prod_u, 'tie_geometries.nc')
         if not os.path.isfile(filepah):
@@ -648,9 +656,9 @@ class SatSourceOlci:
         return array
 
     def get_info_variables(self,name_file,list_variables,window):
-        if self.path_prod_u is None:
+        if self.path_prod_u is None  or not os.path.isdir(self.path_prod_u):
             self.retrieve_uncompressed_path()
-        if self.path_prod_u is None:
+        if self.path_prod_u is None  or not os.path.isdir(self.path_prod_u):
             print(f'[ERROR] Product path could not be started. Please review write permissions in unzip_path')
             return None
         filepath = os.path.join(self.path_prod_u, f'{name_file}.nc')
