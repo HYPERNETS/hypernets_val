@@ -3,7 +3,7 @@
 
 import zipfile as zp
 
-from setuptools._distutils.compilers.C import unix
+
 from shapely.geometry import Polygon
 
 # %% imports
