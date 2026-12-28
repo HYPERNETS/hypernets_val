@@ -820,6 +820,11 @@ class SatExtractBase:
             else:
                 try:
                     insitu_time, insitu_lat, insitu_lon, insitu_indices = insituBase.get_metadata_date(date_here)
+                    print(date_here)
+                    print(insitu_time)
+                    print(insitu_lat)
+                    print(insitu_lon)
+                    print(insitu_indices)
                 except Exception as ex:
                     print(f'[ERROR] Method get_metadata_date is not available in class {type(insituBase)}. Exception: {ex}')
                     continue
