@@ -217,7 +217,9 @@ class SatExtractOLCI:
                             sat_file_indices[itime]= ifile
 
 
-        sat_file_indices_used = np.unique(sat_file_indices)
+        print('sat file indices',sat_file_indices)
+        sat_file_indices_used = np.unique(np.array(sat_file_indices))
+        print('estos son los sat file indices used',sat_file_indices_used)
         if np.max(sat_file_indices_used)==-1:
             print(f'[ERROR] No source granules were found for the in situ data available on {insitu_time[0].strftime("%Y-%m-%d")}')
             return
