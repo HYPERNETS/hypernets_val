@@ -151,9 +151,9 @@ class SatExtractOLCI:
         few = open(path_extract_output, 'w')
         few.write('extract_file;insitu_index;insitu_time;insitu_lat;insitu_lon')
 
+        datehere_str = extract_info['satellite_time'][0].strftime('%Y%m%d')
 
         if self.verbose:
-            datehere_str = extract_info['satellite_time'][0].strftime('%Y%m%d')
             print(f'[INFO] ----------------------RUN EXTRACT DAY: {datehere_str}--------------------------------------')
             print(f'[INFO] Output path extract list: {path_extract_output}')
 
@@ -222,7 +222,8 @@ class SatExtractOLCI:
 
         sat_file_indices_used = np.unique(np.array(sat_file_indices))
         if np.max(sat_file_indices_used)==-1:
-            print(f'[ERROR] No source granules were found for the in situ data available on {insitu_time[0].strftime("%Y-%m-%d")}')
+            print(f'[WARNING] No source granules were found for the in situ data available on {insitu_time[0].strftime("%Y-%m-%d")}')
+            print(f'[INFO] ---------------------RUN EXTRACT DAY: {datehere_str} COMPLETED------------------------------')
             return
         
         geo_info_array = np.array(geo_info_array)
