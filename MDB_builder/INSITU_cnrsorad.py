@@ -121,7 +121,7 @@ class INSITU_CNR_SORAD:
             return [None]*4
 
         insitu_indices = np.argsort(insitu_time)
-        insitu_time = time_array[insitu_indices]
+        insitu_time = insitu_time[insitu_indices]
         insitu_lat = insitu_lat[insitu_indices]
         insitu_lon = insitu_lon[insitu_indices]
 
