@@ -337,9 +337,9 @@ class SatExtractOLCI:
                     print(f'[INFO] Extract file extract_{site}.nc completed')
         few.close()
 
-    if self.verbose:
-        datehere_str = extract_info['satellite_time'][0].strftime('%Y%m%d')
-        print(f'[INFO] ---------------------RUN EXTRACT DAY: {datehere_str} COMPLETED---------------------------------')
+        if self.verbose:
+            datehere_str = extract_info['satellite_time'][0].strftime('%Y%m%d')
+            print(f'[INFO] ---------------------RUN EXTRACT DAY: {datehere_str} COMPLETED---------------------------------')
 
     def launch_create_rrs_variables(self,newExtract,olci_source,window):
         newExtract.create_rrs_variable('OLCI')
