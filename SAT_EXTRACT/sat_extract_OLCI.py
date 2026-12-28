@@ -153,6 +153,8 @@ class SatExtractOLCI:
 
 
         if self.verbose:
+            datehere_str = extract_info['satellite_time'][0].strftime('%Y%m%d')
+            print(f'[INFO] ----------------------RUN EXTRACT DAY: {datehere_str}--------------------------------------')
             print(f'[INFO] Output path extract list: {path_extract_output}')
 
         ntimes = len(insitu_time)
@@ -217,9 +219,8 @@ class SatExtractOLCI:
                             sat_file_indices[itime]= ifile
 
 
-        print('sat file indices',sat_file_indices)
+
         sat_file_indices_used = np.unique(np.array(sat_file_indices))
-        print('estos son los sat file indices used',sat_file_indices_used)
         if np.max(sat_file_indices_used)==-1:
             print(f'[ERROR] No source granules were found for the in situ data available on {insitu_time[0].strftime("%Y-%m-%d")}')
             return
@@ -330,7 +331,14 @@ class SatExtractOLCI:
                 few.write('\n')
                 few.write(
                     f'extract_{site}.nc;{insitu_indices_h[itime]};{insitu_time_h[itime].strftime(format_datetime)};{insitu_lat_h[itime]};{insitu_lon_h[itime]}')
+
+                if self.verbose:
+                    print(f'[INFO] Extract file extract_{site}.nc completed')
         few.close()
+
+    if self.verbose:
+        datehere_str = extract_info['satellite_time'][0].strftime('%Y%m%d')
+        print(f'[INFO] ---------------------RUN EXTRACT DAY: {datehere_str} COMPLETED---------------------------------')
 
     def launch_create_rrs_variables(self,newExtract,olci_source,window):
         newExtract.create_rrs_variable('OLCI')
