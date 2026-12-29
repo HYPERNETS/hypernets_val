@@ -512,9 +512,10 @@ def get_insitu_object(insitu_type,insitu_options,verbose):
     if insitu_type=='SINGLE_SEABASS':
         try:
             import MDB_builder.INSITU_SeaBass
-            insituBase = INSITU_SeaBass.INSITU_SEABASS(insitu_options,verbose)
         except ImportError as import_err:
             print(f'[ERROR] Error importing INSITU_SeaBass: {import_err}')
+
+        insituBase = INSITU_SeaBass.INSITU_SEABASS(insitu_options, verbose)
 
     if insitu_type=='HYPSTAR_L2':
         try:
