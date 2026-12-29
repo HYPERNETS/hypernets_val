@@ -3,6 +3,8 @@ import pandas as pd
 import numpy as np
 from netCDF4 import Dataset
 from datetime import datetime as dt
+from datetime import timedelta
+from datetime import timezone
 try:
     import INSITU_base as ISb
 except:
@@ -78,15 +80,37 @@ class INSITU_SINGLE_CSV:
             format_datetime = format_date
         only_date_array = []
         time_list = []
+
+        ts_units = None
+        time_ref = None
+        if format_datetime=='timestamp':
+            time_ref = dt.strptime(self.insitu_options['format_date_ts_ref'], '%Y-%m-%d %H:%M:%S').replace(microsecond=0)
+            ts_units =self.insitu_options['format_date_ts_units']
+
         for idx, xd in enumerate(date_array_ts):
             x = f'{xd}T{time_array_ts[idx]}' if time_array_ts is not None else xd
-            try:
-                time_here = dt.strptime(x, format_datetime)
+
+            if format_datetime=='timestamp':
+                x_seconds = float(x)
+                if ts_units is not None:
+                    if ts_units == 'milliseconds':
+                        x_seconds = float(x / 1E3)
+                    elif ts_units == 'microseconds':
+                        x_seconds = float(x / 1E6)
+
+                time_here = (time_ref+timedelta(seconds=x_seconds)).replace(tzinfo=timezone.utc)
+                if idx<=10:
+                    print(f'[INFO] Time computed using time stamp. {x} --> {time_here.strftime("%Y-%m-%d %H:%M:%S")}')
                 time_list.append(time_here)
                 only_date_array.append(time_here.strftime('%Y-%m-%d'))
-            except Exception as ex:
-                print(f'[WARNING] {x} could not be parsed with format {format_datetime}. Exception: {ex}')
-                continue
+            else:
+                try:
+                    time_here = dt.strptime(x, format_datetime)
+                    time_list.append(time_here)
+                    only_date_array.append(time_here.strftime('%Y-%m-%d'))
+                except Exception as ex:
+                    print(f'[WARNING] {x} could not be parsed with format {format_datetime}. Exception: {ex}')
+                    continue
 
         return only_date_array, time_list
 
