@@ -1,14 +1,11 @@
-import os
+import __init__,os
 from datetime import datetime as dt
 from netCDF4 import Dataset
 import numpy as np
 import pandas as pd
-try:
-    import SB_support as SBr
-    import INSITU_base as ISb
-except:
-    import MDB_builder.SB_support as SBr
-    import MDB_builder.INSITU_base as ISb
+
+import MDB_builder.SB_support as SBr
+import MDB_builder.INSITU_base as ISb
 
 
 
