@@ -443,7 +443,7 @@ def get_min_max_int_folders(input_path):
         else:
             if val_int<min_v:
                 min_v = val_int
-            if valint>max_v:
+            if val_int>max_v:
                 max_v = val_int
     return min_v,max_v
 
