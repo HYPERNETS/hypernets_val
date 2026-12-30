@@ -1,7 +1,5 @@
-try:
-    from INSITU_base import INSITUBASE
-except:
-    from MDB_builder.INSITU_base import INSITUBASE
+
+
 # import subprocess, os
 from netCDF4 import Dataset
 from datetime import datetime as dt
@@ -9,8 +7,9 @@ from datetime import timezone
 from datetime import timedelta
 import numpy as np
 import __init__,sys,os,pytz
-code_home = os.path.dirname(os.path.dirname(__init__.__file__))
-sys.path.append(code_home)
+from MDB_builder.INSITU_base import INSITUBASE
+# code_home = os.path.dirname(os.path.dirname(__init__.__file__))
+# sys.path.append(code_home)
 import COMMON.common_functions as cfs
 
 

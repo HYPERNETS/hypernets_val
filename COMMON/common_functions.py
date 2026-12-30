@@ -425,6 +425,30 @@ def check_ninsitu_real(self,extract_info):
 
     return ninsitu_real
 
+def get_min_max_int_folders(input_path):
+    min_v = None
+    max_v = None
+    if not os.path.isdir(input_path):
+        return min_v,max_v
+    for obj in os.listdir(input_path):
+        if not os.path.isdir(os.path.join(input_path,obj)):
+            continue
+        try:
+            val_int = int(obj)
+        except ValueError:
+            continue
+        if min_v is None and max_v is None:
+            min_v = val_int
+            max_v = val_int
+        else:
+            if val_int<min_v:
+                min_v = val_int
+            if valint>max_v:
+                max_v = val_int
+    return min_v,max_v
+
+
+
 # %%
 if __name__ == '__main__':
     print('[INFO] common_functions.py loaded!')
