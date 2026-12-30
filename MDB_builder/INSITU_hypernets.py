@@ -72,7 +72,7 @@ class HYPSTAR_L2:
                     continue
 
             if self.verbose:
-                print(f'[INFO] Checking date: {date_here}')
+                print(f'[INFO] Checking date {date_here} in path {path_date}')
             list_files = self.get_file_list(path_date)
             if len(list_files)==0:
                 date_here = date_here + timedelta(days=1)
