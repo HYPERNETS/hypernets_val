@@ -518,8 +518,8 @@ def get_insitu_object(insitu_type,insitu_options,verbose):
 
     if insitu_type=='HYPSTAR_L2':
         try:
-            import MDB_builder.INSITU_hypernets
-            insituBase = INSITU_hypernets.HYPSTAR_L2(insitu_options,verbose)
+            from MDB_builder.INSITU_hypernets import HYPSTAR_L2
+            insituBase = HYPSTAR_L2(insitu_options,verbose)
         except ImportError as import_err:
             print(f'[ERROR] Error importing INSITU_hypernets: {import_err}')
 
